@@ -77,6 +77,7 @@ CConVar<int> g_cvarDefaultWinnerTeam("zr_default_winner_team", FCVAR_NONE, "Whic
 CConVar<int> g_cvarMZImmunityReduction("zr_mz_immunity_reduction", FCVAR_NONE, "How much mz immunity to reduce for each player per round (0-100)", 20, true, 0, true, 100);
 CConVar<int> g_cvarGroanChance("zr_sounds_groan_chance", FCVAR_NONE, "How likely should a zombie groan whenever they take damage (1 / N)", 5, true, 1, false, 0);
 CConVar<float> g_cvarMoanInterval("zr_sounds_moan_interval", FCVAR_NONE, "How often in seconds should zombies moan", 30.0f, true, 0.0f, false, 0.0f);
+CConVar<bool> g_cvarEnableZSounds("cs2f_zsounds_enabled", FCVAR_NONE, "Whether to enable the zsounds command, if disabled all players hear zombie sounds regardless of their saved preference", true);
 CConVar<bool> g_cvarNapalmGrenades("zr_napalm_enable", FCVAR_NONE, "Whether to use napalm grenades", true);
 CConVar<float> g_cvarNapalmDuration("zr_napalm_burn_duration", FCVAR_NONE, "How long in seconds should zombies burn from napalm grenades", 5.0f, true, 0.0f, false, 0.0f);
 CConVar<float> g_cvarNapalmFullDamage("zr_napalm_full_damage", FCVAR_NONE, "The amount of damage needed to apply full burn duration for napalm grenades (max grenade damage is 99)", 50.0f, true, 0.0f, true, 99.0f);
@@ -1948,6 +1949,10 @@ void ZR_FinishRound(int iTeamNum)
 
 void ZR_PostEventAbstract_SosStartSoundEvent(const uint64* pClients, CNetMessagePB<CMsgSosStartSoundEvent>* pMsg)
 {
+	// Ignore saved preferences while the command is disabled, as players would have no way to change them
+	if (!g_cvarEnableZSounds.Get())
+		return;
+
 	static uint32 screamHash;
 	static std::set<uint32> soundEventHashes;
 
@@ -1966,6 +1971,9 @@ void ZR_PostEventAbstract_SosStartSoundEvent(const uint64* pClients, CNetMessage
 
 CON_COMMAND_CHAT(zsounds, "- Toggle zombie sounds")
 {
+	if (!g_cvarEnableZSounds.Get())
+		return;
+
 	if (!player)
 	{
 		ClientPrint(player, HUD_PRINTCONSOLE, ZR_PREFIX "You cannot use this command from the server console.");
