@@ -97,6 +97,25 @@ int GetGrenadeAmmoTotal(CCSPlayer_WeaponServices* pWeaponServices)
 	return totalGrenades;
 }
 
+bool g_bProcessingWeaponCommand = false;
+
+int GetWeaponPurchasesThisRound(CCSPlayerController* pController, CCSPlayerPawn* pPawn, const WeaponInfo_t* pWeaponInfo)
+{
+	// The game's own count includes buy menu purchases, but is lost if the player reconnects
+	int iCount = g_pZRWeaponConfig->GetPurchaseCount(pController->m_steamID(), pWeaponInfo->m_iItemDefinitionIndex);
+
+	if (!pPawn->m_pActionTrackingServices())
+		return iCount;
+
+	CUtlVector<WeaponPurchaseCount_t>* weaponPurchases = pPawn->m_pActionTrackingServices->m_weaponPurchasesThisRound().m_weaponPurchases;
+
+	for (WeaponPurchaseCount_t& purchase : *weaponPurchases)
+		if (purchase.m_nItemDefIndex == pWeaponInfo->m_iItemDefinitionIndex)
+			return std::max(iCount, (int)purchase.m_nCount);
+
+	return iCount;
+}
+
 void ParseWeaponCommand(const CCommand& args, CCSPlayerController* player)
 {
 	if (!g_cvarEnableWeapons.Get() || !player || !player->m_hPawn())
@@ -125,14 +144,38 @@ void ParseWeaponCommand(const CCommand& args, CCSPlayerController* player)
 	CCSPlayer_WeaponServices* pWeaponServices = pPawn->m_pWeaponServices;
 
 	// it can sometimes be null when player joined on the very first round?
-	if (!pItemServices || !pWeaponServices)
+	if (!pItemServices || !pWeaponServices || !pPawn->m_pActionTrackingServices())
 		return;
 
+	// Purchase rules from weapons.jsonc, which is only loaded with ZR enabled
+	std::shared_ptr<ZRWeapon> pZRWeapon = g_cvarEnableZR.Get() ? g_pZRWeaponConfig->FindWeapon(pWeaponInfo->m_pClass) : nullptr;
+
+	// Also catch weapons with "enabled": false here, otherwise the player drops their current weapon and receives nothing
+	if (g_cvarEnableZR.Get() && (!pZRWeapon || pZRWeapon->bRestricted))
+	{
+		ClientPrint(player, HUD_PRINTTALK, CHAT_PREFIX "%s is restricted, you cannot buy it.", pWeaponInfo->m_pName);
+		return;
+	}
+
+	const uint64 iSteamId = player->m_steamID();
+
+	if (pZRWeapon)
+	{
+		float flRemaining = g_pZRWeaponConfig->GetCooldownRemaining(iSteamId, pWeaponInfo->m_iItemDefinitionIndex, pZRWeapon->flCooldown);
+
+		if (flRemaining > 0.f)
+		{
+			ClientPrint(player, HUD_PRINTTALK, CHAT_PREFIX "You must wait %i seconds before buying %s again.", (int)std::ceil(flRemaining), pWeaponInfo->m_pName);
+			return;
+		}
+	}
+
+	const int iPrice = pZRWeapon && pZRWeapon->iPrice >= 0 ? pZRWeapon->iPrice : pWeaponInfo->m_nPrice;
 	int money = player->m_pInGameMoneyServices->m_iAccount;
 
-	if (money < pWeaponInfo->m_nPrice)
+	if (money < iPrice)
 	{
-		ClientPrint(player, HUD_PRINTTALK, CHAT_PREFIX "You can't afford %s! It costs $%i, you only have $%i", pWeaponInfo->m_pName, pWeaponInfo->m_nPrice, money);
+		ClientPrint(player, HUD_PRINTTALK, CHAT_PREFIX "You can't afford %s! It costs $%i, you only have $%i", pWeaponInfo->m_pName, iPrice, money);
 		return;
 	}
 
@@ -162,35 +205,20 @@ void ParseWeaponCommand(const CCommand& args, CCSPlayerController* player)
 
 	int maxAmount;
 
-	if (pWeaponInfo->m_nMaxAmount)
+	if (pZRWeapon && pZRWeapon->iLimit > 0)
+		maxAmount = pZRWeapon->iLimit;
+	else if (pWeaponInfo->m_nMaxAmount)
 		maxAmount = pWeaponInfo->m_nMaxAmount;
 	else if (pWeaponInfo->m_eSlot == GEAR_SLOT_GRENADES)
 		maxAmount = iGrenadeLimitDefault;
 	else
 		maxAmount = iWeaponLimit == -1 ? 9999 : iWeaponLimit;
 
-	CUtlVector<WeaponPurchaseCount_t>* weaponPurchases = pPawn->m_pActionTrackingServices->m_weaponPurchasesThisRound().m_weaponPurchases;
-	bool found = false;
-	for (WeaponPurchaseCount_t& purchase : *weaponPurchases)
+	// Note ammo_grenade_limit_total is not followed here, only for checking inventory space
+	if (GetWeaponPurchasesThisRound(player, pPawn, pWeaponInfo) >= maxAmount)
 	{
-		if (purchase.m_nItemDefIndex == pWeaponInfo->m_iItemDefinitionIndex)
-		{
-			// Note ammo_grenade_limit_total is not followed here, only for checking inventory space
-			if (purchase.m_nCount >= maxAmount)
-			{
-				ClientPrint(player, HUD_PRINTTALK, CHAT_PREFIX "You cannot buy any more %s (Max %i)", pWeaponInfo->m_pName, maxAmount);
-				return;
-			}
-			purchase.m_nCount += 1;
-			found = true;
-			break;
-		}
-	}
-
-	if (!found)
-	{
-		WeaponPurchaseCount_t purchase(pPawn, pWeaponInfo->m_iItemDefinitionIndex, 1);
-		weaponPurchases->AddToTail(purchase);
+		ClientPrint(player, HUD_PRINTTALK, CHAT_PREFIX "You cannot buy any more %s this round (Max %i)", pWeaponInfo->m_pName, maxAmount);
+		return;
 	}
 
 	if (pWeaponInfo->m_eSlot == GEAR_SLOT_RIFLE || pWeaponInfo->m_eSlot == GEAR_SLOT_PISTOL)
@@ -212,15 +240,39 @@ void ParseWeaponCommand(const CCommand& args, CCSPlayerController* player)
 		}
 	}
 
+	g_bProcessingWeaponCommand = true;
 	CBasePlayerWeapon* pWeapon = pItemServices->GiveNamedItemAws(pWeaponInfo->m_pClass);
+	g_bProcessingWeaponCommand = false;
 
 	// Normally shouldn't be possible, but avoid issues in some edge cases
 	if (!pWeapon)
 		return;
 
-	player->m_pInGameMoneyServices->m_iAccount = money - pWeaponInfo->m_nPrice;
+	// Only count purchases that went through
+	CUtlVector<WeaponPurchaseCount_t>* weaponPurchases = pPawn->m_pActionTrackingServices->m_weaponPurchasesThisRound().m_weaponPurchases;
+	bool found = false;
+	for (WeaponPurchaseCount_t& purchase : *weaponPurchases)
+	{
+		if (purchase.m_nItemDefIndex == pWeaponInfo->m_iItemDefinitionIndex)
+		{
+			purchase.m_nCount += 1;
+			found = true;
+			break;
+		}
+	}
 
-	ClientPrint(player, HUD_PRINTTALK, CHAT_PREFIX "You have purchased %s for $%i", pWeaponInfo->m_pName, pWeaponInfo->m_nPrice);
+	if (!found)
+	{
+		WeaponPurchaseCount_t purchase(pPawn, pWeaponInfo->m_iItemDefinitionIndex, 1);
+		weaponPurchases->AddToTail(purchase);
+	}
+
+	if (pZRWeapon)
+		g_pZRWeaponConfig->OnWeaponPurchased(iSteamId, pWeaponInfo->m_iItemDefinitionIndex, true);
+
+	player->m_pInGameMoneyServices->m_iAccount = money - iPrice;
+
+	ClientPrint(player, HUD_PRINTTALK, CHAT_PREFIX "You have purchased %s for $%i", pWeaponInfo->m_pName, iPrice);
 }
 
 void WeaponCommandCallback(const CCommandContext& context, const CCommand& args)

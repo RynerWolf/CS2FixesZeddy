@@ -2,7 +2,11 @@
 	// "weapon classname w/o weapon_":
 	// {
 	//	"enabled": false, // whether this weapon can be used by humans
-	//	"knockback": 0.0 // knockback scale for when humans shoot a zombie using this weapon
+	//	"knockback": 0.0, // knockback scale for when humans shoot a zombie using this weapon
+	//	"price": 0, // price when bought with a weapon command (e.g. !bizon), 0 = free, remove to use the default price
+	//	"cooldown": 0, // seconds a player must wait before buying this weapon again, 0 = no cooldown
+	//	"limit": 0, // how many times each player can buy this weapon per round, 0 = use the server's default limits
+	//	"restricted": false // whether to block buying this weapon, humans can still pick it up (unlike "enabled": false)
 	// },
 
 	// Gear
@@ -33,7 +37,11 @@
 	},
 	"kevlar":
 	{
-		"enabled": true
+		"enabled": true,
+		"price": 650,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"assaultsuit":
 	{
@@ -60,7 +68,11 @@
 	"hegrenade":
 	{
 		"enabled": true,
-		"knockback": 3.0
+		"knockback": 3.0,
+		"price": 300,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"hegrenade_projectile": // hegrenade explosion knockback
 	{
@@ -80,7 +92,11 @@
 	"molotov":
 	{
 		"enabled": true,
-		"knockback": 5.0
+		"knockback": 5.0,
+		"price": 400,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"smokegrenade":
 	{
@@ -95,177 +111,313 @@
 	"m249":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 5200,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"mag7":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1300,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"negev":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1700,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"nova":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1050,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"sawedoff":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1100,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"xm1014":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 2000,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 
 	// Pistol
 	"cz75a":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 500,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"deagle":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 700,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"elite":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 300,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"fiveseven":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 500,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"glock":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 200,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"hkp2000":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 200,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"p250":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 300,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"revolver":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 600,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"tec9":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 500,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"usp_silencer":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 200,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 
 	// Rifle
 	"ak47":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 2700,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"aug":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 3300,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"awp":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 4750,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"famas":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1950,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"g3sg1":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 5000,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"galilar":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1800,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"m4a1":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 2900,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"m4a1_silencer":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 2900,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"scar20":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 5000,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"sg556":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 3000,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"ssg08":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1700,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 
 	// SMG
 	"bizon":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1300,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"mac10":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1050,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"mp5sd":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1400,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"mp7":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1400,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"mp9":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1250,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"p90":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 2350,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	},
 	"ump45":
 	{
 		"enabled": true,
-		"knockback": 1.0
+		"knockback": 1.0,
+		"price": 1200,
+		"cooldown": 0,
+		"limit": 0,
+		"restricted": false
 	}
 }

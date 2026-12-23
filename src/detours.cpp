@@ -715,7 +715,7 @@ KHook::Return<AcquireResult> Detour_CCSPlayer_ItemServices_CanAcquire(CCSPlayer_
 {
 	if (g_cvarEnableZR.Get())
 	{
-		AcquireResult zrResult = ZR_Detour_CCSPlayer_ItemServices_CanAcquire(pItemServices, pEconItem);
+		AcquireResult zrResult = ZR_Detour_CCSPlayer_ItemServices_CanAcquire(pItemServices, pEconItem, iAcquireMethod == AcquireMethod::Buy);
 
 		if (zrResult != AcquireResult::Allowed)
 			return {KHook::Action::Supersede, zrResult};

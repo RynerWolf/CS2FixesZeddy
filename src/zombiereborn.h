@@ -239,6 +239,16 @@ extern CZRPlayerClassManager* g_pZRPlayerClassManager;
 struct ZRWeapon
 {
 	float flKnockback;
+	int iPrice = -1;		// -1 = use the default price
+	float flCooldown = 0.f; // Seconds between purchases of this weapon, 0 = no cooldown
+	int iLimit = 0;			// Purchases per player per round, 0 = use the server's default limits
+	bool bRestricted = false;
+};
+
+struct ZRWeaponPurchase
+{
+	int iCount = 0; // Purchases this round
+	float flLastTime = 0.f;
 };
 
 struct ZRHitgroup
@@ -252,11 +262,18 @@ public:
 	void LoadWeaponConfig();
 	std::shared_ptr<ZRWeapon> FindWeapon(const char* pszWeaponName);
 
+	// Tracked by SteamID so reconnecting doesn't bypass limits or cooldowns
+	void OnWeaponPurchased(uint64 iSteamId, int16_t iItemDefIndex, bool bCount);
+	int GetPurchaseCount(uint64 iSteamId, int16_t iItemDefIndex);
+	float GetCooldownRemaining(uint64 iSteamId, int16_t iItemDefIndex, float flCooldown);
+	void ResetPurchaseCounts();
+
 	// TODO: Remove this once servers have been given a few months to update cs2fixes
 	bool ConvertWeaponsKVToJSON();
 
 private:
 	std::map<uint32, std::shared_ptr<ZRWeapon>> m_WeaponMap;
+	std::map<std::pair<uint64, int16_t>, ZRWeaponPurchase> m_PurchaseMap;
 };
 
 extern ZRWeaponConfig* g_pZRWeaponConfig;
@@ -285,7 +302,7 @@ void ZR_OnPlayerDeath(IGameEvent* pEvent);
 void ZR_OnRoundFreezeEnd(IGameEvent* pEvent);
 void ZR_OnRoundTimeWarning(IGameEvent* pEvent);
 bool ZR_Hook_OnTakeDamage_Alive(CTakeDamageInfo* pInfo, CCSPlayerPawn* pVictimPawn);
-AcquireResult ZR_Detour_CCSPlayer_ItemServices_CanAcquire(CCSPlayer_ItemServices* pItemServices, CEconItemView* pEconItem);
+AcquireResult ZR_Detour_CCSPlayer_ItemServices_CanAcquire(CCSPlayer_ItemServices* pItemServices, CEconItemView* pEconItem, bool bBuying);
 bool ZR_Detour_CEntityIdentity_AcceptInput(CEntityIdentity* pThis, CUtlSymbolLarge* pInputName, CEntityInstance* pActivator, CEntityInstance* pCaller, variant_t* value);
 void ZR_Hook_ClientPutInServer(CPlayerSlot slot, char const* pszName, int type, uint64 xuid);
 void ZR_Hook_ClientCommand_JoinTeam(CPlayerSlot slot, const CCommand& args);

@@ -734,9 +734,28 @@ void ZR_OnLevelInit()
 	SetupCTeams();
 }
 
+// Returns the default for missing or non-numeric values, since json's value() throws on a type mismatch
+static double GetWeaponConfigNumber(const ordered_json& jsonWeapon, const std::string& strWeaponName, const char* pszKey, double flDefault, double flMax)
+{
+	if (!jsonWeapon.contains(pszKey))
+		return flDefault;
+
+	const auto& jsonValue = jsonWeapon[pszKey];
+
+	if (!jsonValue.is_number() || jsonValue.get<double>() < 0.0)
+	{
+		Warning("weapons.jsonc: \"%s\" of %s must be a number of 0 or higher, ignoring it\n", pszKey, strWeaponName.c_str());
+		return flDefault;
+	}
+
+	return std::min(jsonValue.get<double>(), flMax);
+}
+
 void ZRWeaponConfig::LoadWeaponConfig()
 {
 	m_WeaponMap.clear();
+	// Server time restarts on map change, so old purchase times are meaningless
+	m_PurchaseMap.clear();
 
 	const char* pszJsonPath = "addons/cs2fixes/configs/zr/weapons.jsonc";
 	char szPath[MAX_PATH];
@@ -773,6 +792,17 @@ void ZRWeaponConfig::LoadWeaponConfig()
 			continue;
 
 		weapon->flKnockback = flKnockback;
+		weapon->iPrice = (int)GetWeaponConfigNumber(jsonWeapon, szWeaponName, "price", -1, 1000000);
+		weapon->flCooldown = (float)GetWeaponConfigNumber(jsonWeapon, szWeaponName, "cooldown", 0, 86400);
+		weapon->iLimit = (int)GetWeaponConfigNumber(jsonWeapon, szWeaponName, "limit", 0, 9999);
+
+		if (jsonWeapon.contains("restricted"))
+		{
+			if (jsonWeapon["restricted"].is_boolean())
+				weapon->bRestricted = jsonWeapon["restricted"].get<bool>();
+			else
+				Warning("weapons.jsonc: \"restricted\" of %s must be true or false, ignoring it\n", szWeaponName.c_str());
+		}
 
 		m_WeaponMap.insert(std::make_pair(hash_32_fnv1a_const(szWeaponName.c_str()), weapon));
 	}
@@ -850,6 +880,40 @@ std::shared_ptr<ZRWeapon> ZRWeaponConfig::FindWeapon(const char* pszWeaponName)
 		return m_WeaponMap[nameHash];
 
 	return nullptr;
+}
+
+void ZRWeaponConfig::OnWeaponPurchased(uint64 iSteamId, int16_t iItemDefIndex, bool bCount)
+{
+	ZRWeaponPurchase& purchase = m_PurchaseMap[{iSteamId, iItemDefIndex}];
+
+	if (bCount)
+		purchase.iCount++;
+
+	if (GetGlobals())
+		purchase.flLastTime = GetGlobals()->curtime;
+}
+
+int ZRWeaponConfig::GetPurchaseCount(uint64 iSteamId, int16_t iItemDefIndex)
+{
+	const auto find = m_PurchaseMap.find({iSteamId, iItemDefIndex});
+	return find == m_PurchaseMap.end() ? 0 : find->second.iCount;
+}
+
+float ZRWeaponConfig::GetCooldownRemaining(uint64 iSteamId, int16_t iItemDefIndex, float flCooldown)
+{
+	const auto find = m_PurchaseMap.find({iSteamId, iItemDefIndex});
+
+	if (flCooldown <= 0.f || find == m_PurchaseMap.end() || !GetGlobals())
+		return 0.f;
+
+	return std::max(0.f, find->second.flLastTime + flCooldown - GetGlobals()->curtime);
+}
+
+void ZRWeaponConfig::ResetPurchaseCounts()
+{
+	// Keep the purchase times, cooldowns carry over between rounds
+	for (auto& [key, purchase] : m_PurchaseMap)
+		purchase.iCount = 0;
 }
 
 void ZRHitgroupConfig::LoadHitgroupConfig()
@@ -1021,6 +1085,8 @@ void ToggleRespawn(bool force = false, bool value = false)
 
 void ZR_OnRoundPrestart(IGameEvent* pEvent)
 {
+	g_pZRWeaponConfig->ResetPurchaseCounts();
+
 	// Gamerules may not be available earlier, so easiest to just enforce this here
 	if (g_pGameRules)
 	{
@@ -1608,7 +1674,7 @@ bool ZR_Hook_OnTakeDamage_Alive(CTakeDamageInfo* pInfo, CCSPlayerPawn* pVictimPa
 }
 
 // can prevent purchasing and picking it up
-AcquireResult ZR_Detour_CCSPlayer_ItemServices_CanAcquire(CCSPlayer_ItemServices* pItemServices, CEconItemView* pEconItem)
+AcquireResult ZR_Detour_CCSPlayer_ItemServices_CanAcquire(CCSPlayer_ItemServices* pItemServices, CEconItemView* pEconItem, bool bBuying)
 {
 	CCSPlayerPawn* pPawn = pItemServices->GetPawn();
 
@@ -1622,8 +1688,31 @@ AcquireResult ZR_Detour_CCSPlayer_ItemServices_CanAcquire(CCSPlayer_ItemServices
 
 	if (pPawn->m_iTeamNum() == CS_TEAM_T && !CCSPlayer_ItemServices::IsAwsProcessing() && V_strncmp(pWeaponInfo->m_pClass, "weapon_knife", 12) && V_strncmp(pWeaponInfo->m_pClass, "weapon_c4", 9))
 		return AcquireResult::NotAllowedByTeam;
-	if (pPawn->m_iTeamNum() == CS_TEAM_CT && !g_pZRWeaponConfig->FindWeapon(pWeaponInfo->m_pClass))
-		return AcquireResult::NotAllowedByProhibition;
+	if (pPawn->m_iTeamNum() == CS_TEAM_CT)
+	{
+		std::shared_ptr<ZRWeapon> pWeapon = g_pZRWeaponConfig->FindWeapon(pWeaponInfo->m_pClass);
+
+		if (!pWeapon)
+			return AcquireResult::NotAllowedByProhibition;
+
+		// Apply purchase rules to the buy menu too, weapon commands do their own checks beforehand
+		if (bBuying && !g_bProcessingWeaponCommand)
+		{
+			if (pWeapon->bRestricted)
+				return AcquireResult::NotAllowedForPurchase;
+
+			CCSPlayerController* pController = pPawn->GetOriginalController();
+
+			if (pController)
+			{
+				if (pWeapon->iLimit > 0 && GetWeaponPurchasesThisRound(pController, pPawn, pWeaponInfo) >= pWeapon->iLimit)
+					return AcquireResult::AlreadyPurchased;
+
+				if (g_pZRWeaponConfig->GetCooldownRemaining(pController->m_steamID(), pWeaponInfo->m_iItemDefinitionIndex, pWeapon->flCooldown) > 0.f)
+					return AcquireResult::NotAllowedForPurchase;
+			}
+		}
+	}
 
 	// doesn't guarantee the player will acquire the weapon, it just allows the original function to run
 	return AcquireResult::Allowed;

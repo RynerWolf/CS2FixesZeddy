@@ -221,6 +221,19 @@ GAME_EVENT_F(round_start)
 		TD_OnRoundStart(pEvent);
 }
 
+// Only fired for buy menu purchases, the game itself already counts these so just start the cooldown
+GAME_EVENT_F(item_purchase)
+{
+	if (!g_cvarEnableZR.Get())
+		return;
+
+	CCSPlayerController* pController = (CCSPlayerController*)pEvent->GetPlayerController("userid");
+	const WeaponInfo_t* pWeaponInfo = FindWeaponInfoByClassCaseInsensitive(pEvent->GetString("weapon"));
+
+	if (pController && pWeaponInfo)
+		g_pZRWeaponConfig->OnWeaponPurchased(pController->m_steamID(), pWeaponInfo->m_iItemDefinitionIndex, false);
+}
+
 GAME_EVENT_F(round_end)
 {
 	if (g_cvarFixHudFlashing.Get() && g_pGameRules)
